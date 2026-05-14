@@ -168,7 +168,7 @@ Configuration File Format:
     ],
     "output_dir": "./output",
     "max_concurrent": 2,
-    "default_model": "veo-3.1-generate-preview"
+    "default_model": "veo-3.1-lite-generate-preview"
   }
 `);
 }

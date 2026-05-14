@@ -5,12 +5,13 @@
 
 import {
   GEMINI_API_BASE_URL,
-  DEFAULT_MODEL,
+  DEFAULT_EXTEND_MODEL,
   EXTENSION_DURATION,
   EXTENSION_RESOLUTION,
   DEFAULT_POLL_INTERVAL,
   DEFAULT_MAX_POLL_ATTEMPTS,
   calculateCost,
+  normalizeExtendModel,
   type ExtendVideoParams,
   type VeoGenerateRequest,
   type VeoOperationResponse,
@@ -45,7 +46,14 @@ export async function extendVideo(params: ExtendVideoParams): Promise<VideoGener
     };
   }
 
-  const model: Model = DEFAULT_MODEL;
+  const model: Model = normalizeExtendModel(params.model);
+
+  if (params.model === 'veo-3.1-lite-generate-preview') {
+    return {
+      success: false,
+      error: 'Video extension is not available for veo-3.1-lite-generate-preview. Use veo-3.1-generate-preview or veo-3.1-fast-generate-preview.'
+    };
+  }
 
   debugLog('Extending video with parameters', {
     model,
@@ -75,6 +83,7 @@ export async function extendVideo(params: ExtendVideoParams): Promise<VideoGener
       parameters: {
         // Extension is always 7 seconds at 720p
         // These may be ignored by the API but we include them for completeness
+        resolution: EXTENSION_RESOLUTION
       }
     };
 

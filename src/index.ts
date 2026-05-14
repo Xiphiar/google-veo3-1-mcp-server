@@ -22,7 +22,7 @@ import { config } from 'dotenv';
 import { generateVideo } from './tools/generate.js';
 import { extendVideo } from './tools/extend.js';
 import { interpolateFrames } from './tools/interpolate.js';
-import { getOperationStatus, getApiKey } from './utils/video.js';
+import { getOperationStatus, getApiKey, extractVideoFromResponse } from './utils/video.js';
 import { debugLog, errorLog, infoLog } from './utils/debug.js';
 import {
   MODELS,
@@ -66,11 +66,12 @@ Supports:
 Models:
 - veo-3.1-generate-preview: High quality (default)
 - veo-3.1-fast-generate-preview: Faster generation
+- veo-3.1-lite-generate-preview: Budget generation
 
 Pricing (per second):
-- 720p/1080p with audio: $0.40 (standard) / $0.20 (fast)
-- 720p/1080p video only: $0.20 (standard) / $0.10 (fast)
-- 4K with audio: $0.60 (standard only)`,
+- 720p with audio: $0.40 (standard) / $0.10 (fast) / $0.05 (lite)
+- 1080p with audio: $0.40 (standard) / $0.12 (fast) / $0.08 (lite)
+- 4K with audio: $0.60 (standard) / $0.30 (fast) / Not available on lite`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -164,6 +165,11 @@ Estimated cost: ~$1.40 per extension`,
           type: 'string',
           description: 'Video to extend. Can be a GCS URI (gs://), file path, URL, or base64 string'
         },
+        model: {
+          type: 'string',
+          enum: MODELS as unknown as string[],
+          description: 'Model to use for extension. Supported: veo-3.1-generate-preview or veo-3.1-fast-generate-preview. Lite is not supported for extension.'
+        },
         prompt: {
           type: 'string',
           description: 'Optional prompt to guide the extension'
@@ -194,6 +200,21 @@ Pricing: Same as generate_video based on duration and audio settings`,
           type: 'string',
           description: 'Ending frame image. Can be a file path, URL, or base64 string'
         },
+        model: {
+          type: 'string',
+          enum: MODELS as unknown as string[],
+          description: 'Model to use for interpolation. Default: veo-3.1-lite-generate-preview'
+        },
+        aspect_ratio: {
+          type: 'string',
+          enum: ASPECT_RATIOS as unknown as string[],
+          description: 'Aspect ratio of the video. Default: 16:9'
+        },
+        resolution: {
+          type: 'string',
+          enum: RESOLUTIONS as unknown as string[],
+          description: 'Video resolution. Lite model supports 720p/1080p only; 4K is available on standard and fast models.'
+        },
         prompt: {
           type: 'string',
           description: 'Optional prompt to guide the interpolation'
@@ -206,6 +227,15 @@ Pricing: Same as generate_video based on duration and audio settings`,
         generate_audio: {
           type: 'boolean',
           description: 'Whether to generate audio. Note: Gemini API preview always generates audio (ignored).'
+        },
+        person_generation: {
+          type: 'string',
+          enum: PERSON_GENERATION_OPTIONS as unknown as string[],
+          description: 'Control person generation: allow_adult (default), dont_allow, allow_all'
+        },
+        seed: {
+          type: 'number',
+          description: 'Random seed for reproducibility (0-4294967295)'
         },
         output_path: {
           type: 'string',
@@ -336,8 +366,11 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             done: status.done ?? false
           };
 
-          if (status.done && status.response?.generatedVideos?.length) {
-            result.video_url = status.response.generatedVideos[0].video.uri;
+          if (status.done) {
+            const videoData = extractVideoFromResponse(status);
+            if (videoData?.url) {
+              result.video_url = videoData.url;
+            }
           }
 
           if (status.error) {

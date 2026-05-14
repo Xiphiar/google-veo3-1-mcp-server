@@ -2,7 +2,7 @@
  * Batch Processing Type Definitions
  */
 
-import type { Model, Resolution, AspectRatio, Duration, ReferenceImage } from './tools.js';
+import type { Model, Resolution, AspectRatio, Duration, PersonGeneration, ReferenceImage } from './tools.js';
 
 // =============================================================================
 // Job Types
@@ -31,6 +31,7 @@ export interface GenerateJob extends BaseJob {
 export interface ExtendJob extends BaseJob {
   type: 'extend';
   video: string;
+  model?: Model;
   prompt?: string;
 }
 
@@ -38,9 +39,14 @@ export interface InterpolateJob extends BaseJob {
   type: 'interpolate';
   first_frame: string;
   last_frame: string;
+  model?: Model;
+  aspect_ratio?: AspectRatio;
+  resolution?: Resolution;
   prompt?: string;
   duration_seconds?: Duration | number;
   generate_audio?: boolean;
+  person_generation?: PersonGeneration;
+  seed?: number;
 }
 
 export type BatchJob = GenerateJob | ExtendJob | InterpolateJob;

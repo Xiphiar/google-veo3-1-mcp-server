@@ -54,7 +54,7 @@ export async function generateVideo(params: GenerateVideoParams): Promise<VideoG
   if (!isValidResolutionForModel(resolution, model)) {
     return {
       success: false,
-      error: `Resolution ${resolution} is not available for model ${model}. Fast model only supports 720p and 1080p.`
+      error: `Resolution ${resolution} is not available for model ${model}. Lite model only supports 720p and 1080p.`
     };
   }
 

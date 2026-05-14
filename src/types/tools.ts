@@ -8,12 +8,14 @@
 
 export const MODELS = [
   'veo-3.1-generate-preview',
-  'veo-3.1-fast-generate-preview'
+  'veo-3.1-fast-generate-preview',
+  'veo-3.1-lite-generate-preview'
 ] as const;
 
 export type Model = typeof MODELS[number];
 
-export const DEFAULT_MODEL: Model = 'veo-3.1-generate-preview';
+export const DEFAULT_MODEL: Model = 'veo-3.1-lite-generate-preview';
+export const DEFAULT_EXTEND_MODEL: Model = 'veo-3.1-generate-preview';
 
 // =============================================================================
 // Video Configuration
@@ -66,9 +68,14 @@ export const PRICING: Record<Model, Partial<Record<Resolution, { video: number; 
     '4k': { video: 0.40, video_audio: 0.60 }
   },
   'veo-3.1-fast-generate-preview': {
-    '720p': { video: 0.10, video_audio: 0.20 },
-    '1080p': { video: 0.10, video_audio: 0.20 }
-    // 4k not available for fast model
+    '720p': { video: 0.10, video_audio: 0.10 },
+    '1080p': { video: 0.10, video_audio: 0.12 },
+    '4k': { video: 0.30, video_audio: 0.30 }
+  },
+  "veo-3.1-lite-generate-preview": {
+    '720p': { video: 0.05, video_audio: 0.05 },
+    '1080p': { video: 0.08, video_audio: 0.08 }
+    // 4k not available for lite model
   }
 };
 
@@ -110,6 +117,7 @@ export interface GenerateVideoParams {
 
 export interface ExtendVideoParams {
   video: string; // GCS URI or base64
+  model?: Model | string;
   prompt?: string;
   output_path?: string;
 }
@@ -117,9 +125,14 @@ export interface ExtendVideoParams {
 export interface InterpolateFramesParams {
   first_frame: string; // base64 or URL
   last_frame: string; // base64 or URL
+  model?: Model | string;
+  aspect_ratio?: AspectRatio | string;
+  resolution?: Resolution | string;
   prompt?: string;
   duration_seconds?: Duration | number | string;
   generate_audio?: boolean;
+  person_generation?: PersonGeneration | string;
+  seed?: number | string;
   output_path?: string;
 }
 
@@ -244,8 +257,8 @@ export function isValidPersonGeneration(value: string): value is PersonGeneratio
 }
 
 export function isValidResolutionForModel(resolution: Resolution, model: Model): boolean {
-  if (model === 'veo-3.1-fast-generate-preview' && resolution === '4k') {
-    return false; // 4k not available for fast model
+  if (model === 'veo-3.1-lite-generate-preview' && resolution === '4k') {
+    return false; // 4k not available for lite model
   }
   return true;
 }
@@ -283,6 +296,13 @@ export function normalizeModel(model?: string): Model {
   if (!model) return DEFAULT_MODEL;
   if (isValidModel(model)) return model;
   return DEFAULT_MODEL;
+}
+
+export function normalizeExtendModel(model?: string): Model {
+  if (!model) return DEFAULT_EXTEND_MODEL;
+  if (!isValidModel(model)) return DEFAULT_EXTEND_MODEL;
+  if (model === 'veo-3.1-lite-generate-preview') return DEFAULT_EXTEND_MODEL;
+  return model;
 }
 
 export function normalizeResolution(resolution?: string): Resolution {

@@ -18,6 +18,7 @@ import {
 } from '../types/batch.js';
 import {
   DEFAULT_MODEL,
+  DEFAULT_EXTEND_MODEL,
   DEFAULT_RESOLUTION,
   DEFAULT_DURATION,
   EXTENSION_DURATION,
@@ -117,16 +118,24 @@ export class BatchManager {
 
     switch (jobType) {
       case 'extend': {
+        const extJob = job as ExtendJob;
         model = DEFAULT_MODEL;
         resolution = EXTENSION_RESOLUTION;
         durationSeconds = EXTENSION_DURATION;
         generateAudio = false; // Extensions don't generate audio
+        if (extJob.model && extJob.model !== 'veo-3.1-lite-generate-preview') {
+          model = extJob.model;
+        } else if (extJob.model === 'veo-3.1-lite-generate-preview') {
+          model = DEFAULT_EXTEND_MODEL;
+        } else {
+          model = DEFAULT_EXTEND_MODEL;
+        }
         break;
       }
       case 'interpolate': {
         const intJob = job as InterpolateJob;
-        model = DEFAULT_MODEL;
-        resolution = DEFAULT_RESOLUTION;
+        model = intJob.model || DEFAULT_MODEL;
+        resolution = intJob.resolution || DEFAULT_RESOLUTION;
         durationSeconds = (intJob.duration_seconds as number) || DEFAULT_DURATION;
         generateAudio = intJob.generate_audio ?? !this.options.noAudio;
         break;
@@ -305,6 +314,7 @@ export class BatchManager {
         const extJob = job as ExtendJob;
         return extendVideo({
           video: extJob.video,
+          model: extJob.model,
           prompt: extJob.prompt,
           output_path: outputPath
         });
@@ -315,9 +325,14 @@ export class BatchManager {
         return interpolateFrames({
           first_frame: intJob.first_frame,
           last_frame: intJob.last_frame,
+          model: intJob.model,
+          aspect_ratio: intJob.aspect_ratio,
+          resolution: intJob.resolution,
           prompt: intJob.prompt,
           duration_seconds: intJob.duration_seconds,
           generate_audio: this.options.noAudio ? false : intJob.generate_audio,
+          person_generation: intJob.person_generation,
+          seed: intJob.seed,
           output_path: outputPath
         });
       }

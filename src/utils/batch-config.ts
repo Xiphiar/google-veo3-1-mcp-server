@@ -24,7 +24,8 @@ import {
   isValidResolution,
   isValidAspectRatio,
   isValidDuration,
-  isValidReferenceType
+  isValidReferenceType,
+  isValidResolutionForModel
 } from '../types/tools.js';
 import { debugLog, errorLog } from './debug.js';
 
@@ -183,6 +184,10 @@ function validateJob(job: BatchJob, index: number): string[] {
         }
       }
 
+      if (genJob.model && genJob.resolution && !isValidResolutionForModel(genJob.resolution, genJob.model)) {
+        errors.push(`${prefix}: Resolution ${genJob.resolution} is not available for model ${genJob.model}`);
+      }
+
       if (genJob.reference_images) {
         if (!Array.isArray(genJob.reference_images)) {
           errors.push(`${prefix}: reference_images must be an array`);
@@ -207,6 +212,12 @@ function validateJob(job: BatchJob, index: number): string[] {
       if (!extJob.video) {
         errors.push(`${prefix}: video is required for extend jobs`);
       }
+      if (extJob.model && !isValidModel(extJob.model)) {
+        errors.push(`${prefix}: Invalid model: ${extJob.model}`);
+      }
+      if (extJob.model === 'veo-3.1-lite-generate-preview') {
+        errors.push(`${prefix}: extend jobs do not support veo-3.1-lite-generate-preview`);
+      }
       break;
     }
 
@@ -217,6 +228,26 @@ function validateJob(job: BatchJob, index: number): string[] {
       }
       if (!intJob.last_frame) {
         errors.push(`${prefix}: last_frame is required for interpolate jobs`);
+      }
+      if (intJob.model && !isValidModel(intJob.model)) {
+        errors.push(`${prefix}: Invalid model: ${intJob.model}`);
+      }
+      if (intJob.resolution && !isValidResolution(intJob.resolution)) {
+        errors.push(`${prefix}: Invalid resolution: ${intJob.resolution}`);
+      }
+      if (intJob.aspect_ratio && !isValidAspectRatio(intJob.aspect_ratio)) {
+        errors.push(`${prefix}: Invalid aspect_ratio: ${intJob.aspect_ratio}`);
+      }
+      if (intJob.duration_seconds !== undefined) {
+        const duration = typeof intJob.duration_seconds === 'number'
+          ? intJob.duration_seconds
+          : parseInt(String(intJob.duration_seconds), 10);
+        if (!isValidDuration(duration)) {
+          errors.push(`${prefix}: Invalid duration_seconds: ${intJob.duration_seconds}. Must be 4, 6, or 8`);
+        }
+      }
+      if (intJob.model && intJob.resolution && !isValidResolutionForModel(intJob.resolution, intJob.model)) {
+        errors.push(`${prefix}: Resolution ${intJob.resolution} is not available for model ${intJob.model}`);
       }
       break;
     }
@@ -329,11 +360,21 @@ export function applyJobDefaults(job: BatchJob, config: BatchConfig): BatchJob {
     const intJob = job as InterpolateJob;
     return {
       ...intJob,
+      model: intJob.model || config.default_model || DEFAULT_MODEL,
+      resolution: intJob.resolution || config.default_resolution || DEFAULT_RESOLUTION,
+      aspect_ratio: intJob.aspect_ratio || config.default_aspect_ratio || DEFAULT_ASPECT_RATIO,
       duration_seconds: intJob.duration_seconds ?? config.default_duration_seconds ?? DEFAULT_DURATION,
       generate_audio: intJob.generate_audio ?? config.default_generate_audio ?? true
     };
   }
 
-  // extend jobs don't have configurable defaults
+  if (jobType === 'extend') {
+    const extJob = job as ExtendJob;
+    return {
+      ...extJob,
+      model: extJob.model || (config.default_model === 'veo-3.1-lite-generate-preview' ? undefined : config.default_model)
+    };
+  }
+
   return job;
 }

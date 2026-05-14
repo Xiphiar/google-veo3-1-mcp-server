@@ -5,19 +5,19 @@
 
 import {
   GEMINI_API_BASE_URL,
-  DEFAULT_MODEL,
-  DEFAULT_RESOLUTION,
   DEFAULT_POLL_INTERVAL,
   DEFAULT_MAX_POLL_ATTEMPTS,
   normalizeModel,
+  normalizeResolution,
+  normalizeAspectRatio,
   normalizeDuration,
   calculateCost,
+  isValidResolutionForModel,
   type InterpolateFramesParams,
   type VeoGenerateRequest,
   type VeoOperationResponse,
   type VideoGenerationResult,
-  type Model,
-  type Resolution
+  type Model
 } from '../types/tools.js';
 import {
   getApiKey,
@@ -52,16 +52,28 @@ export async function interpolateFrames(params: InterpolateFramesParams): Promis
     };
   }
 
-  const model: Model = DEFAULT_MODEL;
+  const model: Model = normalizeModel(params.model);
+  const resolution = normalizeResolution(params.resolution);
+  const aspectRatio = normalizeAspectRatio(params.aspect_ratio);
   const durationSeconds = normalizeDuration(params.duration_seconds);
   const generateAudio = params.generate_audio ?? true;
-  const resolution: Resolution = DEFAULT_RESOLUTION;
+
+  if (!isValidResolutionForModel(resolution, model)) {
+    return {
+      success: false,
+      error: `Resolution ${resolution} is not available for model ${model}. Lite model only supports 720p and 1080p.`
+    };
+  }
 
   debugLog('Interpolating frames with parameters', {
     model,
+    resolution,
+    aspectRatio,
     durationSeconds,
     generateAudio,
-    hasPrompt: !!params.prompt
+    hasPrompt: !!params.prompt,
+    hasPersonGeneration: !!params.person_generation,
+    hasSeed: params.seed !== undefined
   });
 
   try {
@@ -97,8 +109,20 @@ export async function interpolateFrames(params: InterpolateFramesParams): Promis
     // Build request parameters
     // Note: generateAudio is NOT supported in Gemini API preview models
     const parameters: VeoGenerateRequest['parameters'] = {
-      durationSeconds
+      durationSeconds,
+      resolution,
+      aspectRatio
     };
+
+    if (params.person_generation) {
+      parameters.personGeneration = params.person_generation;
+    }
+
+    if (params.seed !== undefined) {
+      parameters.seed = typeof params.seed === 'string'
+        ? parseInt(params.seed, 10)
+        : params.seed;
+    }
 
     const request: VeoGenerateRequest = {
       instances: [instance],

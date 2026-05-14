@@ -5,7 +5,7 @@
       "duration_seconds": 4,
       "resolution": "720p",
       "generate_audio": false,
-      "model": "veo-3.1-generate-preview"
+      "model": "veo-3.1-lite-generate-preview"
     }
   ],
   "output_dir": "./output",
